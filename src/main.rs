@@ -1,46 +1,69 @@
-use ::os::wcat::{self, wcat};
+use ::os::wcat::*;
+use clap::Parser;
+use os::wgrep::wgrep;
+use regex::Regex;
 use std::{
     error::Error,
     io::{self, Read, Write},
-    iter::FromIterator,
-    iter::*,
-    path::Path,
+    iter::{FromIterator, *},
+    path::{Path, PathBuf},
+    process,
     string::*,
 };
 
-#[derive(Debug, Default)]
-pub struct Options {
-    verbose: bool,
-    // output: Option<String>,
-    args: Vec<String>,
+#[derive(Clone, Debug, Parser)]
+#[command(no_binary_name = true)]
+pub enum Commands {
+    Wcat {
+        path: PathBuf,
+    },
+    Wgrep {
+        #[arg(short, long)]
+        ignore_case: String,
+        pattern: Regex,
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+    },
+    Exit,
 }
 
-impl Options {
-    pub fn parse(&self, cmd: &str) -> Result<Options, String> {
-        let mut opts = Options::default();
-        let mut tokens = cmd.split_whitespace();
-        while let Some(tok) = tokens.next() {
-            match tok {
-                "-v" | "--verbose" => opts.verbose = true,
-                //TODO deal with other functions or whatever shit
-                //
-                "wcat" => {
-                    let path: &Path = Path::new(tokens.next().unwrap().trim());
-                    wcat(path);
+impl Commands {
+    pub fn run(line: &str) {
+        match Commands::try_parse_from(line.split_whitespace()) {
+            Ok(Commands::Wcat { path }) => {
+                if let Err(e) = wcat(&path) {
+                    eprintln!("wcat {} {e}", path.display());
                 }
-                t if t.starts_with('-') => return Err(format!("Unknown option {}", t)),
-                t => opts.args.push(t.to_string()),
             }
+            Ok(Commands::Wgrep {
+                ignore_case,
+                pattern,
+                files,
+            }) => {
+                if let Err(e) = wgrep(ignore_case.clone(), pattern.clone(), files.clone()) {
+                    eprintln!("wgrep {:?} {e}", (ignore_case, pattern, files));
+                }
+            }
+            Ok(Commands::Exit) => {
+                std::process::exit(0);
+            }
+            Err(e) => todo!(),
         }
-        Ok(opts)
     }
 }
 
 fn main() -> io::Result<()> {
     let mut cmd = String::new();
-    io::stdin().read_line(&mut cmd)?;
-    let opt = Options::default();
-    opt.parse(&cmd);
-
+    loop {
+        print!("> ");
+        io::stdout().flush();
+        cmd.clear();
+        if io::stdin().read_line(&mut cmd)? == 0 {
+            return Ok(());
+        }
+        if !cmd.trim().is_empty() {
+            Commands::run(&cmd);
+        }
+    }
     Ok(())
 }
