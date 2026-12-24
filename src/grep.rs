@@ -1,10 +1,8 @@
 use regex::Regex;
 use std::{
     fs::File,
-    io::prelude::*,
     io::{self, BufRead, BufReader},
-    path::{Path, PathBuf},
-    *,
+    path::PathBuf,
 };
 
 pub fn wgrep(ignore: String, pattern: Regex, paths: Vec<PathBuf>) -> io::Result<()> {
